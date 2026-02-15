@@ -1,0 +1,68 @@
+﻿@inherits LayoutComponentBase
+
+<div class="flex h-screen overflow-hidden">
+    <ToastContainer />
+    <!-- Sidebar -->
+    <aside class="w-64 bg-white border-r border-surface-200 flex flex-col shadow-sm">
+        <!-- Logo -->
+        <div class="px-5 py-4 border-b border-surface-200">
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 bg-gradient-to-br from-[#4A7C79] to-[#3a6260] rounded-lg flex items-center justify-center shadow-md">
+                    <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-base font-bold text-surface-900 tracking-tight">MeetingRoom</h1>
+                    <p class="text-xs text-surface-400 font-medium">Pro Booking</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Navigation -->
+        <nav class="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
+            <NavLink href="/" Match="NavLinkMatch.All"
+                class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-surface-600 hover:bg-[#4A7C79]/10 hover:text-[#4A7C79] transition-all duration-200"
+                ActiveClass="active bg-[#4A7C79]/10 text-[#4A7C79] shadow-sm">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                </svg>
+                Calendar
+            </NavLink>
+            <NavLink href="/rooms"
+                class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-surface-600 hover:bg-[#4A7C79]/10 hover:text-[#4A7C79] transition-all duration-200"
+                ActiveClass="active bg-[#4A7C79]/10 text-[#4A7C79] shadow-sm">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+                </svg>
+                Rooms
+            </NavLink>
+            <NavLink href="/reservations"
+                class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-surface-600 hover:bg-[#4A7C79]/10 hover:text-[#4A7C79] transition-all duration-200"
+                ActiveClass="active bg-[#4A7C79]/10 text-[#4A7C79] shadow-sm">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
+                </svg>
+                Reservations
+            </NavLink>
+        </nav>
+
+        <!-- User info -->
+        <div class="px-4 py-3 border-t border-surface-200 bg-surface-50/50">
+            <div class="flex items-center gap-3">
+                <div class="w-8 h-8 rounded-full bg-gradient-to-br from-[#4A7C79] to-[#3a6260] flex items-center justify-center text-white text-xs font-bold shadow-sm">
+                    U
+                </div>
+                <div>
+                    <p class="text-sm font-semibold text-surface-800">User</p>
+                    <p class="text-xs text-surface-400">Administrator</p>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="flex-1 flex flex-col overflow-hidden bg-surface-50">
+        @Body
+    </main>
+</div>

@@ -1,0 +1,189 @@
+@using MeetingRoomBooking.Models
+@inject IJSRuntime JSRuntime
+
+<div class="flex h-full overflow-auto">
+    <!-- Time Gutter -->
+    <div class="w-20 flex-shrink-0 border-r border-surface-200 bg-white">
+        <div class="h-14 border-b border-surface-200"></div>
+        @for (int hour = 7; hour <= 16; hour++)
+        {
+            var h = hour;
+            <div class="h-14 flex items-start justify-end pr-3 pt-0 text-xs font-medium text-surface-400 border-b border-surface-100">
+                <span class="-mt-2">@(h == 0 ? "12 AM" : h < 12 ? $"{h} AM" : h == 12 ? "12 PM" : $"{h - 12} PM")</span>
+            </div>
+        }
+    </div>
+
+    <!-- Week Columns -->
+    <div class="flex-1 grid grid-cols-7 divide-x divide-slate-100">
+        @for (int day = 0; day < 7; day++)
+        {
+            var dayDate = WeekStart.AddDays(day);
+            var isToday = dayDate.Date == DateTime.Today;
+            var isWeekend = dayDate.DayOfWeek == DayOfWeek.Friday || dayDate.DayOfWeek == DayOfWeek.Saturday;
+            
+            <div class="relative @(isWeekend ? "bg-slate-100" : "bg-white")">
+                <!-- Day Header -->
+                <div class="h-14 border-b border-slate-100 flex flex-col items-center justify-center sticky top-0 z-10 @(isWeekend ? "bg-slate-100/80" : "bg-white") backdrop-blur-sm cursor-pointer hover:bg-slate-50 transition-colors"
+                     @onclick="() => OnDateClicked.InvokeAsync(dayDate)">
+                    <span class="text-[10px] font-bold tracking-wider @(isToday ? "text-[#4A7C79]" : "text-slate-400") uppercase">@dayDate.ToString("ddd")</span>
+                    <div class="w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold @(isToday ? "bg-[#4A7C79] text-white shadow-md" : (isWeekend ? "text-slate-400" : "text-slate-700 hover:bg-slate-100"))">
+                        @dayDate.Day
+                    </div>
+                </div>
+
+                <!-- Time Slots -->
+                <div class="relative">
+                    @for (int hour = 7; hour <= 16; hour++)
+                    {
+                        var h = hour;
+                        var d = dayDate;
+                        <div class="h-14 border-b border-slate-50 time-slot-line cursor-pointer hover:bg-slate-50/50 transition-colors"
+                            @onclick="() => SlotClicked(d, h)">
+                        </div>
+                    }
+
+                    <!-- Current Time Indicator -->
+                    @if (isToday && DateTime.Now.Hour >= 7 && DateTime.Now.Hour <= 16)
+                    {
+                        <div class="absolute left-0 right-0 z-20 pointer-events-none" style="top: @GetCurrentTimePosition()px;">
+                            <div class="h-0.5 bg-[#4A7C79] relative shadow-sm">
+                                <div class="absolute -left-1 -top-1 w-2.5 h-2.5 bg-[#4A7C79] rounded-full ring-2 ring-white"></div>
+                            </div>
+                        </div>
+                    }
+
+                    <!-- Bookings for this day -->
+                    @foreach (var layout in GetDayBookingLayouts(dayDate))
+                    {
+                        var b = layout.Booking;
+                        <div class="absolute booking-block rounded-md px-2 py-1 overflow-hidden shadow-sm hover:shadow-md transition-shadow cursor-pointer border border-white/20"
+                            style="top: @GetBookingTop(b)px; height: @GetBookingHeight(b)px; left: @(layout.Left)%; width: @(layout.Width)%; background-color: @(b.Room?.Color ?? "#4A7C79"); opacity: 0.9;"
+                            @onclick="() => BookingClicked(b)" @onclick:stopPropagation="true"
+                            title="@b.Title (@b.Room?.Name)">
+                            <p class="text-white text-xs font-bold truncate leading-tight">@b.Title</p>
+                            <p class="text-white/80 text-[10px] truncate leading-tight">@b.StartTime.ToString("h:mm") - @b.EndTime.ToString("h:mm tt")</p>
+                            <p class="text-white/60 text-[10px] truncate leading-tight">@b.Room?.Name</p>
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter] public DateTime CurrentDate { get; set; }
+    [Parameter] public List<Booking> Bookings { get; set; } = new();
+    [Parameter] public List<Room> Rooms { get; set; } = new();
+    [Parameter] public EventCallback<(DateTime, int?)> OnSlotClicked { get; set; }
+    [Parameter] public EventCallback<Booking> OnBookingClicked { get; set; }
+    [Parameter] public EventCallback<DateTime> OnDateClicked { get; set; }
+
+    private DateTime WeekStart => GetWeekStart(CurrentDate);
+
+    private DateTime GetWeekStart(DateTime date)
+    {
+        int diff = (7 + (date.DayOfWeek - DayOfWeek.Sunday)) % 7;
+        return date.AddDays(-diff).Date;
+    }
+
+    private class BookingLayout
+    {
+        public Booking Booking { get; set; }
+        public double Left { get; set; }
+        public double Width { get; set; }
+    }
+
+    private List<BookingLayout> GetDayBookingLayouts(DateTime date)
+    {
+        var dayBookings = Bookings
+            .Where(b => b.StartTime.Date == date.Date)
+            .OrderBy(b => b.StartTime)
+            .ThenBy(b => b.EndTime)
+            .ToList();
+
+        if (!dayBookings.Any()) return new List<BookingLayout>();
+
+        // Simple column packing algorithm
+        var columns = new List<List<Booking>>();
+        foreach (var booking in dayBookings)
+        {
+            bool placed = false;
+            foreach (var column in columns)
+            {
+                var lastBookingInColumn = column.Last();
+                // If this booking starts after the last one in this column ends, we can stack them vertically in the same column
+                // However, for visual overlap, we want to separate concurrent events.
+                // Actually, a simple "overlapping groups" approach is better for calendar views.
+                // Let's use a simpler approach: Assign columns based on collision.
+                
+                // If booking does NOT overlap with the *last* placed booking in this column? 
+                // No, we need to check if it overlaps with *any* booking in this column that is at the same time.
+                // Since they are sorted by start time, we mostly care about end times.
+                
+                if (!column.Any(existing => existing.EndTime > booking.StartTime && existing.StartTime < booking.EndTime))
+                {
+                    column.Add(booking);
+                    placed = true;
+                    break;
+                }
+            }
+            if (!placed)
+            {
+                columns.Add(new List<Booking> { booking });
+            }
+        }
+
+        // Now convert columns to layouts
+        // Note: This is a simplified view where width = 1/TotalColumns. 
+        // Better algorithms exist (expanding width if no neighbor), but this is a good start.
+        var layouts = new List<BookingLayout>();
+        double width = 100.0 / columns.Count;
+
+        for (int i = 0; i < columns.Count; i++)
+        {
+            foreach (var booking in columns[i])
+            {
+                layouts.Add(new BookingLayout
+                {
+                    Booking = booking,
+                    Left = i * width,
+                    Width = width
+                });
+            }
+        }
+        return layouts;
+    }
+
+    private double GetBookingTop(Booking b) =>
+        (b.StartTime.Hour - 7) * 56 + b.StartTime.Minute * 56.0 / 60.0;
+
+    private double GetBookingHeight(Booking b) =>
+        Math.Max(20, (b.EndTime - b.StartTime).TotalHours * 56);
+
+    private double GetCurrentTimePosition() =>
+        (DateTime.Now.Hour - 7) * 56 + DateTime.Now.Minute * 56.0 / 60.0;
+
+    private async Task SlotClicked(DateTime date, int hour)
+    {
+        if (DateTime.Compare(date, DateTime.Now) < 0)
+        {
+             await JSRuntime.InvokeVoidAsync("alert", "Cannot make a reservation in the past.");
+             return;
+        }
+
+        var isWeekend = date.DayOfWeek == DayOfWeek.Friday || date.DayOfWeek == DayOfWeek.Saturday;
+        if (isWeekend)
+        {
+             await JSRuntime.InvokeVoidAsync("alert", "Attention: Room Not available");
+             return;
+        }
+        await OnSlotClicked.InvokeAsync((date.Date.AddHours(hour), null));
+    }
+
+    private Task BookingClicked(Booking booking)
+    {
+        return OnBookingClicked.InvokeAsync(booking);
+    }
+}

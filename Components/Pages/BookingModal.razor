@@ -1,0 +1,342 @@
+@using MeetingRoomBooking.Models
+@inject BookingService BookingService
+
+<!-- Modal Backdrop -->
+<div class="fixed inset-0 modal-backdrop z-50 flex items-center justify-center fade-in" @onclick="Close">
+    <!-- Modal Content -->
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm mx-4 scale-in overflow-hidden" @onclick:stopPropagation="true">
+        <!-- Header -->
+        <div class="bg-gradient-to-r from-[#4A7C79] to-[#3a6260] px-4 py-1.5">
+            <div class="flex items-center justify-between">
+                <h3 class="text-lg font-bold text-white">
+                    @(IsEditing ? "Edit Reservation" : "New Reservation")
+                </h3>
+                <button @onclick="Close" class="text-white/80 hover:text-white transition-colors p-1 rounded-lg hover:bg-white/10">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+        </div>
+
+        <!-- Form -->
+        <div class="p-3 space-y-2 custom-scrollbar" style="max-height: 500px; overflow-y: auto;">
+            <!-- Title -->
+            <div>
+                <label class="block text-xs font-semibold text-surface-600 mb-0.5">Meeting Title</label>
+                <input type="text" @bind="Booking.Title" placeholder="e.g. Design Sync"
+                    class="w-full px-3 py-1 rounded-xl border border-surface-200 focus:border-[#4A7C79] focus:ring-2 focus:ring-[#4A7C79]/20 outline-none text-sm transition-all" />
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+                <!-- Room -->
+                <div>
+                    <label class="block text-xs font-semibold text-surface-600 mb-0.5">Room</label>
+                    <select @bind="Booking.RoomId"
+                        class="w-full px-2 py-1 rounded-xl border border-surface-200 focus:border-[#4A7C79] focus:ring-2 focus:ring-[#4A7C79]/20 outline-none text-sm transition-all bg-white appearance-none">
+                        @foreach (var room in Rooms)
+                        {
+                            <option value="@room.Id">@room.Name</option>
+                        }
+                    </select>
+                </div>
+
+                <!-- Date -->
+                <div>
+                     <label class="block text-xs font-semibold text-surface-600 mb-0.5">Date</label>
+                     <div class="w-full px-2 py-1 rounded-xl border border-surface-200 bg-slate-50 text-slate-700 text-xs font-medium truncate">
+                         @Booking.StartTime.ToString("MMM d, yyyy")
+                     </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+                <!-- Start Time -->
+                <div>
+                    <label class="block text-xs font-semibold text-surface-600 mb-0.5">Start Time</label>
+                    <div class="flex gap-1">
+                        <select @bind="StartHour" class="w-full px-1 py-1 rounded-xl border border-surface-200 focus:border-brand-500 outline-none text-sm bg-white">
+                            @foreach (var h in Enumerable.Range(7, 10)) 
+                            { 
+                                <option value="@h">@(h <= 12 ? h : h - 12) @(h < 12 ? "AM" : "PM")</option>
+                            }
+                        </select>
+                        <select @bind="StartMinute" class="w-full px-1 py-1 rounded-xl border border-surface-200 focus:border-brand-500 outline-none text-sm bg-white">
+                            <option value="0">00</option>
+                            <option value="15">15</option>
+                            <option value="30">30</option>
+                            <option value="45">45</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- End Time -->
+                <div>
+                    <label class="block text-xs font-semibold text-surface-600 mb-0.5">End Time</label>
+                    <div class="flex gap-1">
+                        <select @bind="EndHour" class="w-full px-1 py-1 rounded-xl border border-surface-200 focus:border-brand-500 outline-none text-sm bg-white">
+                            @foreach (var h in Enumerable.Range(7, 10)) 
+                            { 
+                                <option value="@h">@(h <= 12 ? h : h - 12) @(h < 12 ? "AM" : "PM")</option>
+                            }
+                        </select>
+                        <select @bind="EndMinute" class="w-full px-1 py-1 rounded-xl border border-surface-200 focus:border-brand-500 outline-none text-sm bg-white">
+                            <option value="0">00</option>
+                            <option value="15">15</option>
+                            <option value="30">30</option>
+                            <option value="45">45</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Organizer -->
+            <div>
+                <label class="block text-xs font-semibold text-surface-600 mb-0.5">Organizer</label>
+                <input type="text" @bind="Booking.Organizer" placeholder="Your name"
+                    class="w-full px-3 py-1 rounded-xl border border-surface-200 focus:border-[#4A7C79] focus:ring-2 focus:ring-[#4A7C79]/20 outline-none text-sm transition-all" />
+            </div>
+
+            <!-- Recurrence -->
+            @if (!IsEditing)
+            {
+                <div class="mt-2 pt-2 border-t border-surface-200">
+                    <div class="flex items-center gap-3">
+                         <div class="flex-1">
+                            <label class="block text-xs font-semibold text-surface-600 mb-0.5">Recurrence</label>
+                            <select @bind="RecurrenceType" class="w-full px-2 py-1 rounded-xl border border-surface-200 focus:border-[#4A7C79] outline-none text-sm bg-white">
+                                <option value="0">None</option>
+                                <option value="1">Daily</option>
+                                <option value="2">Weekly</option>
+                                <option value="3">Monthly</option>
+                            </select>
+                        </div>
+                        
+                        @if (RecurrenceType > 0)
+                        {
+                            <div class="flex-1">
+                                <label class="block text-xs font-semibold text-surface-600 mb-0.5">Occurrences</label>
+                                 <input type="number" min="2" max="24" @bind="RecurrenceCount" 
+                                        class="w-full px-2 py-1 rounded-xl border border-surface-200 focus:border-[#4A7C79] outline-none text-sm" />
+                            </div>
+                        }
+                    </div>
+                </div>
+            }
+
+            <!-- Description -->
+            <div>
+                <label class="block text-xs font-semibold text-surface-600 mb-0.5">Description <span class="text-surface-400 font-normal">(optional)</span></label>
+                <textarea @bind="Booking.Description" rows="1" placeholder="Agenda..."
+                    class="w-full px-3 py-1 rounded-xl border border-surface-200 focus:border-[#4A7C79] focus:ring-2 focus:ring-[#4A7C79]/20 outline-none text-sm transition-all resize-none"></textarea>
+            </div>
+
+            <!-- Error Message -->
+            @if (!string.IsNullOrEmpty(errorMessage))
+            {
+                <div class="bg-red-50 border border-red-200 text-red-700 px-4 py-2.5 rounded-xl text-sm flex items-center gap-2">
+                    <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    @errorMessage
+                </div>
+            }
+        </div>
+
+        <!-- Actions -->
+        <div class="px-4 py-1.5 bg-surface-50 border-t border-surface-200 flex items-center justify-between">
+            <div>
+                @if (IsEditing)
+                {
+                    <button @onclick="HandleDelete"
+                        class="px-4 py-2 rounded-xl text-sm font-medium text-red-600 hover:bg-red-50 border border-red-200 hover:border-red-300 transition-all">
+                        Delete
+                    </button>
+                }
+            </div>
+            <div class="flex gap-2">
+                <button @onclick="Close"
+                    class="px-5 py-2 rounded-xl text-sm font-medium text-surface-600 hover:bg-surface-200 border border-surface-200 transition-all">
+                    Cancel
+                </button>
+                <button @onclick="HandleSave"
+                    class="px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-[#4A7C79] hover:bg-[#3a6260] shadow-md hover:shadow-lg transition-all active:scale-95">
+                    @(Booking.Id > 0 ? "Update Reservation" : "Reserve Room")
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter] public Booking Booking { get; set; } = new();
+    [Parameter] public List<Room> Rooms { get; set; } = new();
+    [Parameter] public EventCallback<Booking> OnSave { get; set; }
+    [Parameter] public EventCallback<int> OnDelete { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private string? errorMessage;
+
+    private bool IsEditing => Booking.Id > 0;
+
+    private int StartHour
+    {
+        get => Booking.StartTime.Hour;
+        set => UpdateStartTime(value, Booking.StartTime.Minute);
+    }
+
+    private int StartMinute
+    {
+        get => Booking.StartTime.Minute;
+        set => UpdateStartTime(Booking.StartTime.Hour, value);
+    }
+
+    private int EndHour
+    {
+        get => Booking.EndTime.Hour;
+        set => UpdateEndTime(value, Booking.EndTime.Minute);
+    }
+
+    private int EndMinute
+    {
+        get => Booking.EndTime.Minute;
+        set => UpdateEndTime(Booking.EndTime.Hour, value);
+    }
+
+    private void UpdateStartTime(int hour, int minute)
+    {
+        Booking.StartTime = Booking.StartTime.Date.AddHours(hour).AddMinutes(minute);
+    }
+
+    private void UpdateEndTime(int hour, int minute)
+    {
+        Booking.EndTime = Booking.EndTime.Date.AddHours(hour).AddMinutes(minute);
+    }
+
+
+
+    private int RecurrenceType { get; set; } = 0; // 0: None, 1: Daily, 2: Weekly
+    private int RecurrenceInterval { get; set; } = 1;
+    private int RecurrenceCount { get; set; } = 2; // Default to 2 if enabled
+
+    private async Task HandleSave()
+    {
+        errorMessage = null;
+
+        if (string.IsNullOrWhiteSpace(Booking.Title))
+        {
+            errorMessage = "Please enter a meeting title.";
+            return;
+        }
+        if (string.IsNullOrWhiteSpace(Booking.Organizer))
+        {
+            errorMessage = "Please enter the organizer name.";
+            return;
+        }
+        if (Booking.EndTime <= Booking.StartTime)
+        {
+            errorMessage = "End time must be after start time.";
+            return;
+        }
+        
+        // Past date restriction
+        if (Booking.StartTime < DateTime.Now)
+        {
+            errorMessage = "Cannot book reservations in the past.";
+            return;
+        }
+
+        // Determine number of iterations
+        int iterations = (RecurrenceType == 0) ? 1 : RecurrenceCount;
+
+        // Check availability for all requested occurrences
+        var bookingsToCreate = new List<Booking>();
+        
+        for (int i = 0; i < iterations; i++)
+        {
+            DateTime currentStart = Booking.StartTime;
+            DateTime currentEnd = Booking.EndTime;
+
+            if (RecurrenceType == 1) // Daily
+            {
+                currentStart = Booking.StartTime.AddDays(i * RecurrenceInterval);
+                currentEnd = Booking.EndTime.AddDays(i * RecurrenceInterval);
+            }
+            else if (RecurrenceType == 2) // Weekly
+            {
+                currentStart = Booking.StartTime.AddDays(i * 7 * RecurrenceInterval);
+                currentEnd = Booking.EndTime.AddDays(i * 7 * RecurrenceInterval);
+            }
+            else if (RecurrenceType == 3) // Monthly
+            {
+                currentStart = Booking.StartTime.AddMonths(i * RecurrenceInterval);
+                currentEnd = Booking.EndTime.AddMonths(i * RecurrenceInterval);
+            }
+            // else None (i=0) -> keep original dates
+
+            // Weekend restriction (Friday and Saturday)
+            if (currentStart.DayOfWeek == DayOfWeek.Friday || currentStart.DayOfWeek == DayOfWeek.Saturday)
+            {
+                 errorMessage = $"Booking on {currentStart:d} falls on a weekend.";
+                 return;
+            }
+
+            // Operating hours restriction (7 AM - 4 PM)
+            if (currentStart.Hour < 7 || currentStart.Hour >= 16 ||
+                currentEnd.Hour < 7 || (currentEnd.Hour == 16 && currentEnd.Minute > 0) || currentEnd.Hour > 16)
+            {
+                errorMessage = "Bookings must be between 7:00 AM and 4:00 PM.";
+                return;
+            }
+
+            // Double-booking check
+            var isAvailable = await BookingService.IsRoomAvailableAsync(
+                Booking.RoomId, 
+                currentStart, 
+                currentEnd, 
+                IsEditing ? Booking.Id : null);
+
+            if (!isAvailable)
+            {
+                errorMessage = "Room is not available on your selection, there is a conflict.";
+                return;
+            }
+            
+            bookingsToCreate.Add(new Booking
+            {
+                Title = Booking.Title,
+                Organizer = Booking.Organizer,
+                RoomId = Booking.RoomId,
+                Description = Booking.Description,
+                StartTime = currentStart,
+                EndTime = currentEnd
+            });
+        }
+
+        // Save all bookings
+        foreach (var b in bookingsToCreate)
+        {
+             if (IsEditing)
+             {
+                 b.Id = Booking.Id;
+                 await BookingService.UpdateBookingAsync(b);
+             }
+             else
+             {
+                 await BookingService.CreateBookingAsync(b);
+             }
+        }
+        
+        await OnSave.InvokeAsync(Booking); 
+    }
+
+    private async Task HandleDelete()
+    {
+        await OnDelete.InvokeAsync(Booking.Id);
+    }
+
+    private async Task Close()
+    {
+        await OnClose.InvokeAsync();
+    }
+}

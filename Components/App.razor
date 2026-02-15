@@ -1,0 +1,70 @@
+﻿<!DOCTYPE html>
+<html lang="en" class="h-full">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MeetingRoom Pro — Room Booking</title>
+    <meta name="description" content="Professional meeting room booking system with Outlook-style calendar" />
+    <base href="/" />
+    <ResourcePreloader />
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#f2fcf9', // Very light mint
+                            100: '#dff7f0',
+                            200: '#c2ede3',
+                            300: '#95decf',
+                            400: '#62c6b3',
+                            500: '#3fa391', // Muted Teal (Base)
+                            600: '#308577', // Darker Teal (Header)
+                            700: '#296b61',
+                            800: '#26564f', // Deep Teal (Text/Slots)
+                            900: '#224843',
+                            accent: '#9ACD32', // The Lime Green for selected date
+                        },
+                        surface: {
+                            50: '#f9fafb',
+                            100: '#f3f4f6',
+                            200: '#e5e7eb',
+                            300: '#d1d5db',
+                            400: '#9ca3af',
+                            500: '#6b7280',
+                            600: '#4b5563',
+                            700: '#374151',
+                            800: '#1f2937',
+                            900: '#111827',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <link rel="stylesheet" href="@Assets["app.css"]" />
+    <link rel="stylesheet" href="@Assets["MeetingRoomBooking.styles.css"]" />
+    <ImportMap />
+    <HeadOutlet @rendermode="InteractiveServer" />
+</head>
+
+<body class="h-full font-sans antialiased bg-surface-50 text-surface-800">
+    <Routes @rendermode="InteractiveServer" />
+    <ReconnectModal />
+    <script src="@Assets["_framework/blazor.web.js"]"></script>
+</body>
+
+</html>

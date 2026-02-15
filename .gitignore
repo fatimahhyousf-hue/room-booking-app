@@ -1,0 +1,43 @@
+
+# .NET Core
+project.lock.json
+project.fragment.lock.json
+artifacts/
+*/bin/
+*/obj/
+/bin/
+/obj/
+*.user
+*.suo
+*.userprefs
+
+# Visual Studio
+.vs/
+*.vsidx
+*.vspscc
+*.vsscc
+.builds
+*.pidb
+*.svclog
+*.scc
+
+# Build results
+[Dd]ebug/
+[Dd]ebugPublic/
+[Rr]elease/
+[Rr]eleases/
+x64/
+x86/
+[Ww][Ii][Nn]32/
+[Aa][Rr][Mm]/
+[Aa][Rr][Mm]64/
+bld/
+[Bb]in/
+[Oo]bj/
+[Ll]og/
+[Ll]ogs/
+
+# Database
+*.db
+*.db-shm
+*.db-wal

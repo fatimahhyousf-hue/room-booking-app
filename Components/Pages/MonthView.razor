@@ -1,0 +1,124 @@
+@using MeetingRoomBooking.Models
+
+<div class="h-full overflow-y-auto bg-white rounded-xl shadow-sm relative border-l border-t border-slate-100">
+    <div class="grid grid-cols-7">
+        <!-- Day Headers (Sticky) -->
+        @foreach (var dayName in new[] { "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat" })
+        {
+            var isWeekendHeader = dayName == "Fri" || dayName == "Sat";
+            <div class="sticky top-0 z-20 text-center text-[10px] font-bold text-slate-400 uppercase tracking-wider py-3 border-r border-b border-slate-100 @(isWeekendHeader ? "bg-slate-100/95" : "bg-white/95") backdrop-blur-sm">
+                @dayName
+            </div>
+        }
+
+        <!-- Month Grid Cells -->
+        @foreach (var date in GetMonthDates())
+        {
+            var d = date;
+            var isCurrentMonth = d.Month == CurrentDate.Month;
+            var isToday = d.Date == DateTime.Today;
+            var isSelected = d.Date == CurrentDate.Date;
+            var isWeekend = d.DayOfWeek == DayOfWeek.Friday || d.DayOfWeek == DayOfWeek.Saturday;
+
+            // Container style for the grid cell
+            var containerClass = "min-h-[7rem] flex flex-col items-center pt-2 border-b border-r border-slate-100 transition-colors " + 
+                               (isWeekend ? "bg-slate-100/50" : "bg-white") + 
+                               (isCurrentMonth ? "" : " opacity-40");
+
+            // Circle style for the number
+            var circleClass = "w-8 h-8 rounded-full flex items-center justify-center text-sm transition-all duration-200 cursor-pointer mb-2";
+            if (isSelected)
+            {
+                circleClass += " bg-[#4A7C79] text-white shadow-md transform scale-110 font-bold";
+            }
+            else if (isToday)
+            {
+                circleClass += " border-2 border-[#4A7C79] text-[#4A7C79] font-bold";
+            }
+            else if (isWeekend)
+            {
+                circleClass += " text-slate-400 hover:bg-slate-200";
+            }
+            else
+            {
+                circleClass += " text-slate-700 hover:bg-slate-100";
+            }
+
+            <div class="@containerClass" @onclick="() => OnDayClick(d)">
+                <div class="@circleClass">
+                    @d.Day
+                </div>
+
+                <!-- Bookings for this day -->
+                <div class="w-full px-1 space-y-1 mt-auto pb-1 overflow-hidden">
+                    @{
+                        var dayBookings = GetDayBookings(d).Take(3).ToList();
+                        var remaining = GetDayBookings(d).Count() - 3;
+                    }
+                    @foreach (var b in dayBookings)
+                    {
+                        <div class="px-1.5 py-0.5 rounded text-[9px] text-white truncate shadow-sm cursor-pointer hover:opacity-80 transition-opacity" 
+                             style="background-color: @(b.Room?.Color ?? "#4A7C79"); border-left: 3px solid rgba(0,0,0,0.1);"
+                             title="@b.Title (@b.Room?.Name)"
+                             @onclick="() => OnBookingClicked.InvokeAsync(b)" @onclick:stopPropagation="true">
+                            <span class="font-bold">@b.StartTime.ToString("HH:mm")</span> @(b.Title.Length > 8 ? b.Title.Substring(0, 8) + ".." : b.Title)
+                        </div>
+                    }
+                    @if (remaining > 0)
+                    {
+                        <div class="text-[8px] text-slate-400 font-bold pl-1 uppercase tracking-tighter">
+                            +@remaining more
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+@inject IJSRuntime JSRuntime
+
+@code {
+    [Parameter] public DateTime CurrentDate { get; set; }
+    [Parameter] public List<Booking> Bookings { get; set; } = new();
+    [Parameter] public List<Room> Rooms { get; set; } = new(); 
+    [Parameter] public EventCallback<DateTime> OnDayClicked { get; set; }
+    [Parameter] public EventCallback<Booking> OnBookingClicked { get; set; }
+
+    private List<DateTime> GetMonthDates()
+    {
+        var dates = new List<DateTime>();
+        var firstDayOfMonth = new DateTime(CurrentDate.Year, CurrentDate.Month, 1);
+        var lastDayOfMonth = firstDayOfMonth.AddMonths(1).AddDays(-1);
+        
+        // Start from the Sunday of the week containing the first day of the month
+        var start = firstDayOfMonth.AddDays(-(int)firstDayOfMonth.DayOfWeek);
+        
+        // End at the Saturday of the week containing the last day of the month
+        var end = lastDayOfMonth.AddDays(6 - (int)lastDayOfMonth.DayOfWeek);
+        
+        for (var date = start; date <= end; date = date.AddDays(1))
+        {
+            dates.Add(date);
+        }
+        
+        return dates;
+    }
+
+    private IEnumerable<Booking> GetDayBookings(DateTime date)
+    {
+        return Bookings.Where(b => b.StartTime.Date == date.Date)
+                      .OrderBy(b => b.StartTime);
+    }
+
+    private async Task OnDayClick(DateTime date)
+    {
+        var isWeekend = date.DayOfWeek == DayOfWeek.Friday || date.DayOfWeek == DayOfWeek.Saturday;
+        if (isWeekend)
+        {
+            await JSRuntime.InvokeVoidAsync("alert", "Attention: Room Not available");
+            return;
+        }
+        await OnDayClicked.InvokeAsync(date);
+    }
+}

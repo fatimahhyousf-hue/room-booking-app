@@ -1,0 +1,312 @@
+@page "/rooms"
+@inject RoomService RoomService
+@inject BookingService BookingService
+@implements IDisposable
+
+<!-- Header -->
+<div class="bg-[#4A7C79] px-6 py-6 shadow-sm">
+    <div class="flex items-center justify-between">
+        <div>
+            <h2 class="text-2xl font-bold text-white">Meeting Rooms</h2>
+            <p class="text-brand-100 text-sm mt-1">Manage your rooms and their settings</p>
+        </div>
+        <button @onclick="OpenAddRoom"
+            class="flex items-center gap-2 bg-white/10 hover:bg-white/20 text-white border border-white/20 px-4 py-2.5 rounded-lg text-sm font-semibold shadow-md hover:shadow-lg transition-all duration-200 active:scale-95">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+            </svg>
+            Add Room
+        </button>
+    </div>
+</div>
+
+<!-- Room Cards -->
+<div class="flex-1 overflow-auto p-6">
+    <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+        @foreach (var room in rooms)
+        {
+            var r = room;
+            <div class="bg-white rounded-2xl border border-surface-200 overflow-hidden hover:shadow-lg transition-all duration-300 group slide-in">
+                <!-- Color Bar -->
+                <div class="h-2" style="background-color: @r.Color"></div>
+                <div class="p-5">
+                    <div class="flex items-start justify-between mb-3">
+                        <div @onclick="() => ShowBookingDetails(r.Id)" class="@(occupancyStatus.GetValueOrDefault(r.Id) ? "cursor-pointer" : "")">
+                            <h3 class="text-lg font-bold text-surface-900 group-hover:text-[#4A7C79] transition-colors">@r.Name</h3>
+                            <p class="text-sm text-surface-400 flex items-center gap-1.5 mt-0.5">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                                </svg>
+                                @r.Location
+                            </p>
+                        </div>
+                        <div class="flex items-center gap-1 bg-surface-100 rounded-full px-3 py-1">
+                            <svg class="w-3.5 h-3.5 text-surface-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
+                            </svg>
+                            <span class="text-xs font-semibold text-surface-600">@r.Capacity</span>
+                        </div>
+                    </div>
+
+                    <!-- Amenities -->
+                    <div class="flex flex-wrap gap-1.5 mb-4">
+                        @foreach (var amenity in r.Amenities.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+                        {
+                            <span class="text-xs bg-surface-100 text-surface-600 px-2 py-0.5 rounded-full font-medium">@amenity</span>
+                        }
+                    </div>
+
+                    <!-- Status & Actions -->
+                    <div class="flex items-center justify-between pt-3 border-t border-surface-100">
+                        @if (r.IsActive)
+                        {
+                            var isOccupied = occupancyStatus.GetValueOrDefault(r.Id);
+                            <span @onclick="() => ShowBookingDetails(r.Id)"
+                                class="@(isOccupied ? "cursor-pointer hover:scale-105 active:scale-95 transition-transform text-orange-600 bg-orange-50 border-orange-200" : "text-green-600 bg-green-50 border-green-200") text-xs font-semibold px-2.5 py-1 rounded-full border flex items-center gap-1">
+                                <span class="w-1.5 h-1.5 rounded-full @(isOccupied ? "bg-orange-500" : "bg-green-500") pulse-dot"></span>
+                                @(isOccupied ? "Occupied" : "Available")
+                                @if (isOccupied)
+                                {
+                                    <svg class="w-3 h-3 ml-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                    </svg>
+                                }
+                            </span>
+                        }
+                        else
+                        {
+                            <span class="text-red-600 bg-red-50 border-red-200 text-xs font-semibold px-2.5 py-1 rounded-full border flex items-center gap-1">
+                                <span class="w-1.5 h-1.5 rounded-full bg-red-500"></span>
+                                Inactive
+                            </span>
+                        }
+                        <div class="flex gap-1">
+                            <button @onclick="() => EditRoom(r)"
+                                class="p-2 rounded-lg text-surface-400 hover:text-[#4A7C79] hover:bg-[#4A7C79]/10 transition-all">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                                </svg>
+                            </button>
+                            <button @onclick="() => DeleteRoom(r.Id)"
+                                class="p-2 rounded-lg text-surface-400 hover:text-red-500 hover:bg-red-50 transition-all">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+<!-- Booking Details Modal -->
+@if (activeBookingDetails != null)
+{
+    <div class="fixed inset-0 modal-backdrop z-[60] flex items-center justify-center fade-in" @onclick="CloseDetails">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm mx-4 scale-in overflow-hidden border border-orange-100" @onclick:stopPropagation="true">
+            <div class="bg-gradient-to-r from-orange-500 to-orange-600 px-6 py-4 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-white pulse-dot"></span>
+                    <h3 class="text-lg font-bold text-white">Currently In Use</h3>
+                </div>
+                <button @onclick="CloseDetails" class="text-white/80 hover:text-white transition-colors">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+            <div class="p-6 space-y-4">
+                <div>
+                    <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-1">Meeting Title</p>
+                    <p class="text-surface-900 font-bold text-lg">@activeBookingDetails.Title</p>
+                </div>
+                <div class="flex items-start gap-3 py-3 border-y border-surface-50">
+                    <div class="bg-orange-50 p-2 rounded-lg">
+                        <svg class="w-5 h-5 text-orange-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                        </svg>
+                    </div>
+                    <div>
+                        <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-0.5">Organizer</p>
+                        <p class="text-surface-800 font-semibold">@activeBookingDetails.Organizer</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-4">
+                    <div class="flex-1">
+                        <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-1">Started</p>
+                        <p class="text-surface-700">@activeBookingDetails.StartTime.ToString("h:mm tt")</p>
+                    </div>
+                    <div class="flex-1">
+                        <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-1">Ends At</p>
+                        <p class="text-surface-700 font-bold">@activeBookingDetails.EndTime.ToString("h:mm tt")</p>
+                    </div>
+                </div>
+            </div>
+            <div class="px-6 py-4 bg-orange-50/50 flex justify-center">
+                <button @onclick="CloseDetails"
+                    class="w-full py-2.5 rounded-xl text-sm font-bold text-orange-700 bg-orange-100 hover:bg-orange-200 transition-all active:scale-95">
+                    Close Details
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- Room Modal -->
+@if (showModal)
+{
+    <div class="fixed inset-0 modal-backdrop z-50 flex items-center justify-center fade-in" @onclick="CloseModal">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md mx-4 scale-in overflow-hidden" @onclick:stopPropagation="true">
+            <div class="bg-gradient-to-r from-[#4A7C79] to-[#3a6260] px-6 py-4">
+                <h3 class="text-lg font-bold text-white">@(editingRoom.Id > 0 ? "Edit Room" : "Add Room")</h3>
+            </div>
+            <div class="p-6 space-y-4">
+                <div>
+                    <label class="block text-sm font-semibold text-surface-600 mb-1.5">Room Name</label>
+                    <input type="text" @bind="editingRoom.Name" placeholder="e.g. Horizon"
+                        class="w-full px-4 py-2.5 rounded-xl border border-surface-200 focus:border-[#4A7C79] focus:ring-2 focus:ring-[#4A7C79]/20 outline-none text-sm" />
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-surface-600 mb-1.5">Location</label>
+                    <input type="text" @bind="editingRoom.Location" placeholder="e.g. Floor 1, Wing A"
+                        class="w-full px-4 py-2.5 rounded-xl border border-surface-200 focus:border-[#4A7C79] focus:ring-2 focus:ring-[#4A7C79]/20 outline-none text-sm" />
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-sm font-semibold text-surface-600 mb-1.5">Capacity</label>
+                        <input type="number" @bind="editingRoom.Capacity" min="1"
+                            class="w-full px-4 py-2.5 rounded-xl border border-surface-200 focus:border-[#4A7C79] focus:ring-2 focus:ring-[#4A7C79]/20 outline-none text-sm" />
+                    </div>
+                    <div>
+                        <label class="block text-sm font-semibold text-surface-600 mb-1.5">Color</label>
+                        <input type="color" @bind="editingRoom.Color"
+                            class="w-full h-10 rounded-xl border border-surface-200 cursor-pointer" />
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-surface-600 mb-1.5">Amenities</label>
+                    <input type="text" @bind="editingRoom.Amenities" placeholder="Projector, Whiteboard, TV"
+                        class="w-full px-4 py-2.5 rounded-xl border border-surface-200 focus:border-[#4A7C79] focus:ring-2 focus:ring-[#4A7C79]/20 outline-none text-sm" />
+                    <p class="text-xs text-surface-400 mt-1">Comma-separated list</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <input type="checkbox" @bind="editingRoom.IsActive" id="isActive"
+                        class="w-4 h-4 rounded border-surface-300 text-[#4A7C79] focus:ring-[#4A7C79]" />
+                    <label for="isActive" class="text-sm font-medium text-surface-600">Active</label>
+                </div>
+            </div>
+            <div class="px-6 py-4 bg-surface-50 border-t border-surface-200 flex justify-end gap-2">
+                <button @onclick="CloseModal"
+                    class="px-5 py-2 rounded-xl text-sm font-medium text-surface-600 hover:bg-surface-200 border border-surface-200 transition-all">
+                    Cancel
+                </button>
+                <button @onclick="SaveRoom"
+                    class="px-5 py-2 rounded-xl text-sm font-semibold text-white bg-[#4A7C79] hover:bg-[#3a6260] shadow-md hover:shadow-lg transition-all active:scale-95">
+                    @(editingRoom.Id > 0 ? "Update" : "Add Room")
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private List<Room> rooms = new();
+    private Dictionary<int, bool> occupancyStatus = new();
+    private bool showModal = false;
+    private Room editingRoom = new();
+    private Booking? activeBookingDetails;
+    private System.Threading.Timer? timer;
+
+    protected override async Task OnInitializedAsync()
+    {
+        rooms = await RoomService.GetAllRoomsAsync();
+        await UpdateOccupancyStatus();
+        
+        // Refresh occupancy every 30 seconds
+        timer = new System.Threading.Timer(async _ => 
+        {
+            await InvokeAsync(async () => 
+            {
+                await UpdateOccupancyStatus();
+                StateHasChanged();
+            });
+        }, null, TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(30));
+    }
+
+    private async Task UpdateOccupancyStatus()
+    {
+        foreach (var room in rooms)
+        {
+            occupancyStatus[room.Id] = await BookingService.IsRoomOccupiedAsync(room.Id);
+        }
+    }
+
+    public void Dispose()
+    {
+        timer?.Dispose();
+    }
+
+    private void OpenAddRoom()
+    {
+        editingRoom = new Room { IsActive = true, Color = "#3B82F6" };
+        showModal = true;
+    }
+
+    private void EditRoom(Room room)
+    {
+        editingRoom = new Room
+        {
+            Id = room.Id,
+            Name = room.Name,
+            Location = room.Location,
+            Capacity = room.Capacity,
+            Color = room.Color,
+            Amenities = room.Amenities,
+            IsActive = room.IsActive
+        };
+        showModal = true;
+    }
+
+    private async Task SaveRoom()
+    {
+        if (string.IsNullOrWhiteSpace(editingRoom.Name)) return;
+
+        if (editingRoom.Id == 0)
+        {
+            await RoomService.AddRoomAsync(editingRoom);
+        }
+        else
+        {
+            await RoomService.UpdateRoomAsync(editingRoom);
+        }
+        rooms = await RoomService.GetAllRoomsAsync();
+        showModal = false;
+    }
+
+    private async Task DeleteRoom(int id)
+    {
+        await RoomService.DeleteRoomAsync(id);
+        rooms = await RoomService.GetAllRoomsAsync();
+    }
+
+    private void CloseModal()
+    {
+        showModal = false;
+    }
+
+    private async Task ShowBookingDetails(int roomId)
+    {
+        if (occupancyStatus.GetValueOrDefault(roomId))
+        {
+            activeBookingDetails = await BookingService.GetCurrentBookingForRoomAsync(roomId);
+        }
+    }
+
+    private void CloseDetails()
+    {
+        activeBookingDetails = null;
+    }
+}

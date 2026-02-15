@@ -1,0 +1,227 @@
+@page "/"
+@inject BookingService BookingService
+@inject RoomService RoomService
+@inject NotificationService NotificationService
+@inject IJSRuntime JSRuntime
+
+<!-- Main Container -->
+<div class="h-full flex flex-col bg-white overflow-hidden shadow-sm">
+    <!-- Header -->
+    <div class="bg-[#4A7C79] text-white px-8 py-6">
+        <h1 class="text-3xl font-bold">Make a Reservation</h1>
+        <p class="text-brand-100 text-sm mt-1">Meeting Room Management System</p>
+    </div>
+
+    <div class="flex flex-1 overflow-hidden">
+             <!-- Sidebar (Mocking the left side of the design) -->
+             <!-- Sidebar removed to allow full width -->
+
+            <!-- Main Calendar Area -->
+            <div class="flex-1 flex flex-col p-6 overflow-hidden bg-white relative">
+                 <div class="flex items-center justify-between mb-2">
+                    <div class="flex items-center gap-2"> 
+                         <h2 class="text-2xl font-bold text-slate-800">Choose Date</h2>
+                         <!-- View Toggles (Subtle) -->
+                        <div class="flex bg-slate-100 rounded-lg p-1 ml-4 overflow-hidden">
+                            <button @onclick="() => SetView(CalendarViewType.Day)" class="@GetViewButtonClass(CalendarViewType.Day) rounded-md text-sm px-4 py-2 transition-all">Day</button>
+                            <button @onclick="() => SetView(CalendarViewType.Week)" class="@GetViewButtonClass(CalendarViewType.Week) rounded-md text-sm px-4 py-2 transition-all">Week</button>
+                            <button @onclick="() => SetView(CalendarViewType.Month)" class="@GetViewButtonClass(CalendarViewType.Month) rounded-md text-sm px-4 py-2 transition-all">Month</button>
+                        </div>
+                    </div>
+                 </div>
+
+                 <!-- Green Underline -->
+                 <div class="w-10 h-1 bg-[#4A7C79] rounded-full mb-6"></div>
+
+                 <!-- Navigation Row -->
+                 <div class="flex items-center justify-between bg-slate-50 rounded-lg px-4 py-3 mb-6">
+                      <button @onclick="GoBack" class="p-1 hover:bg-slate-200 rounded-full transition-colors text-slate-600">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" /></svg>
+                      </button>
+                      <span class="text-slate-800 font-bold text-sm">@selectedDate.ToString("MMMM yyyy")</span>
+                      <button @onclick="GoForward" class="p-1 hover:bg-slate-200 rounded-full transition-colors text-slate-600">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" /></svg>
+                      </button>
+                 </div>
+
+                 <!-- Calendar Content -->
+                 <div class="flex-1 overflow-hidden rounded-lg">
+                    @if (currentView == CalendarViewType.Day)
+                    {
+                        <DayView CurrentDate="selectedDate" Bookings="bookings" Rooms="rooms"
+                            OnSlotClicked="OnTimeSlotClicked" OnBookingClicked="OnBookingClicked" />
+                    }
+                    else if (currentView == CalendarViewType.Week)
+                    {
+                        <WeekView CurrentDate="selectedDate" Bookings="bookings" Rooms="rooms"
+                            OnSlotClicked="OnTimeSlotClicked" OnBookingClicked="OnBookingClicked"
+                            OnDateClicked="OnDayClicked" />
+                    }
+                    else
+                    {
+                        <MonthView CurrentDate="selectedDate" Bookings="bookings" Rooms="rooms"
+                            OnDayClicked="OnDayClicked" OnBookingClicked="OnBookingClicked" />
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+@if (showBookingModal)
+{
+    <BookingModal Booking="editingBooking" Rooms="rooms" OnSave="SaveBooking"
+        OnDelete="DeleteBooking" OnClose="CloseModal" />
+}
+
+@code {
+    private CalendarViewType currentView = CalendarViewType.Week;
+    private DateTime selectedDate = DateTime.Today;
+    private List<Booking> bookings = new();
+    private List<Room> rooms = new();
+    private bool showBookingModal = false;
+    private Booking? editingBooking;
+
+    public enum CalendarViewType { Day, Week, Month }
+
+    protected override async Task OnInitializedAsync()
+    {
+        rooms = await RoomService.GetActiveRoomsAsync();
+        await LoadBookings();
+    }
+
+    private async Task LoadBookings()
+    {
+        bookings = currentView switch
+        {
+            CalendarViewType.Day => await BookingService.GetBookingsForDateAsync(selectedDate),
+            CalendarViewType.Week => await BookingService.GetBookingsForWeekAsync(GetWeekStart(selectedDate)),
+            CalendarViewType.Month => await BookingService.GetBookingsForMonthAsync(selectedDate.Year, selectedDate.Month),
+            _ => new List<Booking>()
+        };
+    }
+
+    private DateTime GetWeekStart(DateTime date)
+    {
+        int diff = (7 + (date.DayOfWeek - DayOfWeek.Sunday)) % 7;
+        return date.AddDays(-diff).Date;
+    }
+
+    private async Task SetView(CalendarViewType view)
+    {
+        currentView = view;
+        await LoadBookings();
+    }
+
+    private async Task GoToToday()
+    {
+        selectedDate = DateTime.Today;
+        await LoadBookings();
+    }
+
+    private async Task GoBack()
+    {
+        selectedDate = currentView switch
+        {
+            CalendarViewType.Day => selectedDate.AddDays(-1),
+            CalendarViewType.Week => selectedDate.AddDays(-7),
+            CalendarViewType.Month => selectedDate.AddMonths(-1),
+            _ => selectedDate
+        };
+        await LoadBookings();
+    }
+
+    private async Task GoForward()
+    {
+        selectedDate = currentView switch
+        {
+            CalendarViewType.Day => selectedDate.AddDays(1),
+            CalendarViewType.Week => selectedDate.AddDays(7),
+            CalendarViewType.Month => selectedDate.AddMonths(1),
+            _ => selectedDate
+        };
+        await LoadBookings();
+    }
+
+    private string GetViewButtonClass(CalendarViewType view) =>
+        view == currentView
+            ? "bg-white text-slate-800 shadow-sm font-bold border border-slate-200"
+            : "text-slate-500 hover:text-slate-700 hover:bg-slate-200/50";
+
+    private void OpenNewBooking()
+    {
+        editingBooking = new Booking
+        {
+            StartTime = DateTime.Today.AddHours(DateTime.Now.Hour + 1),
+            EndTime = DateTime.Today.AddHours(DateTime.Now.Hour + 2),
+            RoomId = rooms.FirstOrDefault()?.Id ?? 0
+        };
+        showBookingModal = true;
+    }
+
+    private void OnTimeSlotClicked((DateTime start, int? roomId) slot)
+    {
+        editingBooking = new Booking
+        {
+            StartTime = slot.start,
+            EndTime = slot.start.AddHours(1),
+            RoomId = slot.roomId ?? (rooms.FirstOrDefault()?.Id ?? 0)
+        };
+        showBookingModal = true;
+    }
+
+    private void OnBookingClicked(Booking booking)
+    {
+        editingBooking = new Booking
+        {
+            Id = booking.Id,
+            Title = booking.Title,
+            Description = booking.Description,
+            RoomId = booking.RoomId,
+            Organizer = booking.Organizer,
+            StartTime = booking.StartTime,
+            EndTime = booking.EndTime
+        };
+        showBookingModal = true;
+    }
+
+    private async Task OnDayClicked(DateTime date)
+    {
+        if (date.Date < DateTime.Today)
+        {
+             await JSRuntime.InvokeVoidAsync("alert", "Cannot make a reservation in the past.");
+             return;
+        }
+
+        selectedDate = date;
+        editingBooking = new Booking
+        {
+            StartTime = date.Date.AddHours(9),
+            EndTime = date.Date.AddHours(10),
+            RoomId = rooms.FirstOrDefault()?.Id ?? 0
+        };
+        showBookingModal = true;
+    }
+
+    private async Task SaveBooking(Booking booking)
+    {
+        // Saving is now handled within BookingModal to support recurring bookings logic
+        showBookingModal = false;
+        await LoadBookings();
+        var message = (booking.Id > 0) ? "Reservation Updated!" : "Reservation Confirmed!";
+        NotificationService.ShowNotification(message);
+    }
+
+    private async Task DeleteBooking(int id)
+    {
+        await BookingService.DeleteBookingAsync(id);
+        showBookingModal = false;
+        await LoadBookings();
+        NotificationService.ShowNotification("Reservation Deleted!");
+    }
+
+    private void CloseModal()
+    {
+        showBookingModal = false;
+    }
+}

@@ -1,0 +1,222 @@
+@page "/reservations"
+@using MeetingRoomBooking.Models
+@using MeetingRoomBooking.Services
+@inject BookingService BookingService
+@inject RoomService RoomService
+@inject NotificationService NotificationService
+@inject NavigationManager NavigationManager
+
+<!-- Header -->
+<div class="bg-[#4A7C79] px-6 py-6 shadow-sm">
+    <div class="flex items-center justify-between">
+        <div>
+            <h2 class="text-2xl font-bold text-white">All Reservations</h2>
+            <p class="text-brand-100 text-sm mt-1">Centralized list of all meeting room bookings</p>
+        </div>
+            <div class="flex items-center gap-2">
+                <select @bind="selectedRoomId" class="pl-4 pr-10 py-2 rounded-lg border border-white/20 bg-white/10 text-white focus:bg-white focus:text-surface-900 focus:border-white focus:ring-2 focus:ring-white/20 outline-none text-sm appearance-none cursor-pointer transition-all">
+                    <option value="0">All Rooms</option>
+                    @foreach (var room in rooms)
+                    {
+                        <option value="@room.Id">@room.Name</option>
+                    }
+                </select>
+
+                <div class="relative">
+                    <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-surface-400">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                        </svg>
+                    </span>
+                    <input type="text" @bind="searchTerm" @bind:event="oninput" placeholder="Search reservations..."
+                        class="pl-10 pr-4 py-2 rounded-lg border border-white/20 bg-white/10 text-white placeholder-white/60 focus:bg-white focus:text-surface-900 focus:border-white focus:ring-2 focus:ring-white/20 outline-none text-sm w-48 transition-all" />
+                </div>
+            </div>
+    </div>
+</div>
+
+<!-- Reservations List -->
+<div class="flex-1 overflow-auto p-6">
+    <div class="bg-white rounded-2xl border border-surface-200 shadow-sm overflow-hidden">
+        <table class="w-full text-left border-collapse">
+            <thead>
+                <tr class="bg-surface-50 border-b border-surface-200">
+                    <th class="px-6 py-4 text-xs font-bold text-surface-500 uppercase tracking-wider">Meeting Title</th>
+                    <th class="px-6 py-4 text-xs font-bold text-surface-500 uppercase tracking-wider">Room</th>
+                    <th @onclick='() => Sort("Date")' class="px-6 py-4 text-xs font-bold text-surface-500 uppercase tracking-wider cursor-pointer hover:bg-surface-100 transition-colors">
+                        <div class="flex items-center gap-1">
+                            Date
+                            @if (sortColumn == "Date")
+                            {
+                                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="@(sortAscending ? "M5 15l7-7 7 7" : "M19 9l-7 7-7-7")" />
+                                </svg>
+                            }
+                        </div>
+                    </th>
+                    <th class="px-6 py-4 text-xs font-bold text-surface-500 uppercase tracking-wider">Time</th>
+                    <th class="px-6 py-4 text-xs font-bold text-surface-500 uppercase tracking-wider">Organizer</th>
+                    <th class="px-6 py-4 text-xs font-bold text-surface-500 uppercase tracking-wider">Actions</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-surface-100">
+                @if (!FilteredReservations.Any())
+                {
+                    <tr>
+                        <td colspan="6" class="px-6 py-12 text-center text-surface-400 italic">
+                            No reservations found.
+                        </td>
+                    </tr>
+                }
+                else
+                {
+                    @foreach (var res in FilteredReservations)
+                    {
+                        <tr class="hover:bg-surface-50 transition-colors group">
+                            <td class="px-6 py-4">
+                                <div class="font-semibold text-surface-900">@res.Title</div>
+                                <div class="text-[10px] text-surface-400 truncate max-w-[200px]">@res.Description</div>
+                            </td>
+                            <td class="px-6 py-4">
+                                <div class="flex items-center gap-2">
+                                    <div class="w-2.5 h-2.5 rounded-full" style="background-color: @(res.Room?.Color ?? "#cbd5e1")"></div>
+                                    <span class="text-sm font-medium text-surface-700">@(res.Room?.Name ?? "N/A")</span>
+                                </div>
+                            </td>
+                            <td class="px-6 py-4 text-sm text-surface-600">
+                                @res.StartTime.ToString("MMM dd, yyyy")
+                            </td>
+                            <td class="px-6 py-4">
+                                <span class="px-2 py-1 rounded bg-[#4A7C79]/10 text-[#4A7C79] text-xs font-bold">
+                                    @res.StartTime.ToString("HH:mm") - @res.EndTime.ToString("HH:mm")
+                                </span>
+                            </td>
+                            <td class="px-6 py-4 text-sm text-surface-600 font-medium">
+                                @res.Organizer
+                            </td>
+                            <td class="px-6 py-4">
+                                <div class="flex items-center gap-3 opacity-0 group-hover:opacity-100 transition-opacity">
+                                    <button @onclick="() => EditReservation(res)" class="text-[#4A7C79] hover:text-[#3a6260] font-bold text-xs">Edit</button>
+                                    <button @onclick="() => DeleteReservation(res.Id)" class="text-red-500 hover:text-red-600 font-bold text-xs">Delete</button>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@if (showModal && editingBooking != null)
+{
+    <BookingModal 
+        Booking="editingBooking" 
+        Rooms="rooms" 
+        OnSave="HandleModalSave" 
+        OnDelete="HandleModalDelete" 
+        OnClose="CloseModal" />
+}
+
+@code {
+    private List<Booking> allReservations = new();
+    private List<Room> rooms = new();
+    private string searchTerm = "";
+    private int selectedRoomId = 0;
+    private string sortColumn = "Date";
+    private bool sortAscending = false;
+
+    private bool showModal = false;
+    private Booking? editingBooking;
+
+    private IEnumerable<Booking> FilteredReservations
+    {
+        get
+        {
+            var query = allReservations.AsEnumerable();
+
+            // Search Filter
+            if (!string.IsNullOrWhiteSpace(searchTerm))
+            {
+                query = query.Where(b => 
+                    (b.Title?.Contains(searchTerm, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                    (b.Organizer?.Contains(searchTerm, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                    (b.Room?.Name?.Contains(searchTerm, StringComparison.OrdinalIgnoreCase) ?? false));
+            }
+
+            // Room Filter
+            if (selectedRoomId > 0)
+            {
+                query = query.Where(b => b.RoomId == selectedRoomId);
+            }
+
+            // Date Sorting (Required by user)
+            return sortAscending ? query.OrderBy(b => b.StartTime) : query.OrderByDescending(b => b.StartTime);
+        }
+    }
+
+    private void Sort(string column)
+    {
+        if (sortColumn == column)
+        {
+            sortAscending = !sortAscending;
+        }
+        else
+        {
+            sortColumn = column;
+            sortAscending = true;
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        allReservations = await BookingService.GetAllBookingsAsync();
+        rooms = await RoomService.GetActiveRoomsAsync();
+    }
+
+    private void EditReservation(Booking booking)
+    {
+        // Clone for safe editing
+        editingBooking = new Booking
+        {
+            Id = booking.Id,
+            Title = booking.Title,
+            Description = booking.Description,
+            Organizer = booking.Organizer,
+            StartTime = booking.StartTime,
+            EndTime = booking.EndTime,
+            RoomId = booking.RoomId,
+            Room = booking.Room,
+            CreatedAt = booking.CreatedAt
+        };
+        showModal = true;
+    }
+
+    private async Task HandleModalSave(Booking booking)
+    {
+        showModal = false;
+        allReservations = await BookingService.GetAllBookingsAsync();
+        var message = (booking.Id > 0) ? "Reservation Updated!" : "Reservation Confirmed!";
+        NotificationService.ShowNotification(message);
+    }
+
+    private async Task HandleModalDelete(int id)
+    {
+        showModal = false;
+        await BookingService.DeleteBookingAsync(id);
+        allReservations = await BookingService.GetAllBookingsAsync();
+        NotificationService.ShowNotification("Reservation Deleted!");
+    }
+
+    private void CloseModal()
+    {
+        showModal = false;
+    }
+
+    private async Task DeleteReservation(int id)
+    {
+        await BookingService.DeleteBookingAsync(id);
+        allReservations = await BookingService.GetAllBookingsAsync();
+        NotificationService.ShowNotification("Reservation Deleted!");
+    }
+}
